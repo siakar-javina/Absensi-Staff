@@ -6,12 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0f7a09">
 
-  <link rel="icon" type="image/png" href="https://siakar-javina.github.io/Absensi-Staff/favicon-96x96.png" sizes="96x96">
-  <link rel="icon" type="image/svg+xml" href="https://siakar-javina.github.io/Absensi-Staff/favicon.svg">
-  <link rel="shortcut icon" href="https://siakar-javina.github.io/Absensi-Staff/favicon.ico?v=1.0">
-  <link rel="apple-touch-icon" sizes="180x180" href="https://siakar-javina.github.io/Absensi-Staff/apple-touch-icon.png">
-  <link rel="manifest" href="https://siakar-javina.github.io/Absensi-Staff/site.webmanifest">
+  <link rel="icon" type="image/png" href="./favicon-96x96.png" sizes="96x96">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="shortcut icon" href="./favicon.ico?v=1.0">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="manifest" href="./site.webmanifest">
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <style>
+    * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
@@ -20,6 +22,7 @@
       height: 100dvh;
       overflow: hidden;
       background: #e9e4d7;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
     iframe {
       position: fixed;
@@ -33,13 +36,309 @@
       display: block;
       background: #e9e4d7;
     }
+
+    /* Overlay Live Auto-Scan QR (Top-Level First-Party) */
+    #gh-qr-overlay {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 9999;
+      background: rgba(20, 25, 21, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .gh-qr-card {
+      width: 100%;
+      max-width: 400px;
+      background: #ffffff;
+      border: 2px solid #141915;
+      border-radius: 12px;
+      box-shadow: 5px 5px 0 #141915;
+      padding: 14px;
+    }
+    .gh-qr-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .gh-qr-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: #141915;
+      margin: 0;
+    }
+    .gh-qr-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 55vh;
+      background: #000000;
+      border-radius: 10px;
+      border: 2px solid #141915;
+      overflow: hidden;
+    }
+    #gh-qr-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .gh-qr-reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 66%;
+      height: 66%;
+      transform: translate(-50%, -50%);
+      border: 3px solid #f7901e;
+      border-radius: 12px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.38);
+      pointer-events: none;
+    }
+    #gh-qr-status {
+      margin: 10px 0 0;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1.5px solid #141915;
+      background: #f7f4ec;
+      color: #141915;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+    }
+    #gh-qr-status.err {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+    .gh-qr-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .gh-qr-btn {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 2px solid #141915;
+      box-shadow: 3px 3px 0 #141915;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .gh-qr-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 #141915;
+    }
+    .gh-btn-retry { background: #0f7a09; color: #ffffff; display: none; }
+    .gh-btn-close { background: #dc2626; color: #ffffff; }
   </style>
 </head>
 <body>
   <iframe
+    id="siakar-frame"
     src="https://script.google.com/macros/s/AKfycbyY1JAhWpTht9kK2vm1ilMiJ0tls3U7SHSNFZwavFfCHkBj6m9RtyZPIhw0jL1iECGB/exec"
     allow="camera *; geolocation *"
     allowfullscreen>
   </iframe>
+
+  <div id="gh-qr-overlay">
+    <div class="gh-qr-card">
+      <div class="gh-qr-head">
+        <h3 class="gh-qr-title">Scan QR Izin Keluar</h3>
+      </div>
+      <div class="gh-qr-stage">
+        <video id="gh-qr-video" autoplay playsinline muted></video>
+        <div class="gh-qr-reticle"></div>
+      </div>
+      <canvas id="gh-qr-canvas" style="display:none;"></canvas>
+      <p id="gh-qr-status">Membuka kamera belakang...</p>
+      <div class="gh-qr-actions">
+        <button id="gh-qr-retry" type="button" class="gh-qr-btn gh-btn-retry">Aktifkan Kamera</button>
+        <button id="gh-qr-close" type="button" class="gh-qr-btn gh-btn-close">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const overlay = document.getElementById('gh-qr-overlay');
+      const video = document.getElementById('gh-qr-video');
+      const canvas = document.getElementById('gh-qr-canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const statusEl = document.getElementById('gh-qr-status');
+      const retryBtn = document.getElementById('gh-qr-retry');
+      const closeBtn = document.getElementById('gh-qr-close');
+
+      let activeStream = null;
+      let scanTimer = null;
+      let isScanning = false;
+      let replySource = null;
+      let replyOrigin = null;
+      let nativeDetector = null;
+
+      if (typeof window.BarcodeDetector === 'function') {
+        try {
+          nativeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        } catch (e) {
+          nativeDetector = null;
+        }
+      }
+
+      function setStatus(msg, isErr) {
+        statusEl.textContent = msg;
+        statusEl.className = isErr ? 'err' : '';
+      }
+
+      function stopScanner() {
+        isScanning = false;
+        if (scanTimer) {
+          clearTimeout(scanTimer);
+          scanTimer = null;
+        }
+        if (activeStream) {
+          activeStream.getTracks().forEach(function (t) { t.stop(); });
+          activeStream = null;
+        }
+        video.srcObject = null;
+        overlay.style.display = 'none';
+        retryBtn.style.display = 'none';
+      }
+
+      function sendToApp(payload) {
+        if (replySource && replyOrigin) {
+          try {
+            replySource.postMessage(payload, replyOrigin);
+          } catch (e) {}
+        }
+      }
+
+      async function scanTick() {
+        if (!isScanning) return;
+
+        if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+          let detected = null;
+
+          // 1. Pembaca native Android (cepat & tahan silau)
+          if (nativeDetector) {
+            try {
+              const codes = await nativeDetector.detect(video);
+              if (codes && codes.length > 0 && codes[0].rawValue) {
+                detected = codes[0].rawValue;
+              }
+            } catch (e) {
+              nativeDetector = null;
+            }
+          }
+
+          // 2. Cadangan jsQR (iOS / browser tanpa BarcodeDetector)
+          if (!detected && typeof jsQR === 'function') {
+            const maxDim = 640;
+            let w = video.videoWidth;
+            let h = video.videoHeight;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            canvas.width = w;
+            canvas.height = h;
+            ctx.drawImage(video, 0, 0, w, h);
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const code = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
+            if (code && code.data) detected = code.data;
+          }
+
+          if (!isScanning) return;
+
+          if (detected) {
+            if (navigator.vibrate) navigator.vibrate(80);
+            stopScanner();
+            sendToApp({ type: 'SIAKAR_QR_RESULT', token: detected });
+            return;
+          }
+        }
+
+        scanTimer = setTimeout(scanTick, 120);
+      }
+
+      async function startCamera() {
+        if (activeStream) {
+          activeStream.getTracks().forEach(function (t) { t.stop(); });
+          activeStream = null;
+        }
+        retryBtn.style.display = 'none';
+        setStatus('Membuka kamera belakang...', false);
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setStatus('Browser tidak mendukung kamera live. Buka link menggunakan Chrome atau Safari.', true);
+          return;
+        }
+
+        try {
+          let mediaStream;
+          try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+              audio: false
+            });
+          } catch (e1) {
+            if (e1 && (e1.name === 'OverconstrainedError' || e1.name === 'NotFoundError')) {
+              mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            } else {
+              throw e1;
+            }
+          }
+
+          if (!isScanning) {
+            mediaStream.getTracks().forEach(function (t) { t.stop(); });
+            return;
+          }
+
+          activeStream = mediaStream;
+          video.srcObject = activeStream;
+          video.muted = true;
+          await video.play();
+          setStatus('Arahkan kotak oranye ke QR (otomatis terbaca tanpa foto).', false);
+          scanTick();
+        } catch (err) {
+          const name = err && err.name ? err.name : 'Error';
+          if (name === 'NotAllowedError') {
+            setStatus('Izin kamera belum aktif. Pastikan izin Kamera aktif di Pengaturan HP/Browser, lalu ketuk Aktifkan Kamera.', true);
+          } else {
+            setStatus('Kamera gagal dibuka (' + name + '). Ketuk Aktifkan Kamera untuk mencoba lagi.', true);
+          }
+          retryBtn.style.display = 'block';
+        }
+      }
+
+      retryBtn.addEventListener('click', function () {
+        if (!isScanning) isScanning = true;
+        startCamera();
+      });
+
+      closeBtn.addEventListener('click', function () {
+        stopScanner();
+        sendToApp({ type: 'SIAKAR_QR_CLOSED' });
+      });
+
+      window.addEventListener('message', function (event) {
+        if (!event.data || event.data.type !== 'SIAKAR_OPEN_QR_SCANNER') return;
+        if (!/^https:\/\/([a-z0-9-]+\.)?(googleusercontent\.com|script\.google\.com)$/i.test(event.origin)) return;
+
+        replySource = event.source;
+        replyOrigin = event.origin;
+        sendToApp({ type: 'SIAKAR_QR_ACK' });
+
+        isScanning = true;
+        overlay.style.display = 'flex';
+        startCamera();
+      });
+    })();
+  </script>
 </body>
 </html>
