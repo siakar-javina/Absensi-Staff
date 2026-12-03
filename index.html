@@ -37,8 +37,8 @@
       background: #e9e4d7;
     }
 
-    /* Overlay Live Auto-Scan QR (Top-Level First-Party) */
-    #gh-qr-overlay {
+    /* Overlay Bersama (QR & Live Selfie) — Top-Level First-Party */
+    .gh-overlay {
       position: fixed;
       top: 0;
       right: 0;
@@ -49,44 +49,73 @@
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
     }
-    .gh-qr-card {
+    .gh-card {
       width: 100%;
       max-width: 400px;
+      max-height: 94dvh;
+      overflow-y: auto;
       background: #ffffff;
       border: 2px solid #141915;
       border-radius: 12px;
       box-shadow: 5px 5px 0 #141915;
       padding: 14px;
     }
-    .gh-qr-head {
+    .gh-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      padding-bottom: 9px;
       margin-bottom: 10px;
+      border-bottom: 2px solid #141915;
     }
-    .gh-qr-title {
-      font-size: 15px;
+    .gh-title {
+      font-size: 14.5px;
       font-weight: 800;
       color: #141915;
       margin: 0;
     }
-    .gh-qr-stage {
+    .gh-pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1.5px solid #141915;
+      background: #e9f9e7;
+      color: #0a5c06;
+    }
+    .gh-stage {
       position: relative;
       width: 100%;
       aspect-ratio: 1 / 1;
-      max-height: 55vh;
+      max-height: 52vh;
       background: #000000;
       border-radius: 10px;
       border: 2px solid #141915;
       overflow: hidden;
     }
-    #gh-qr-video {
+    .gh-stage-portrait {
+      aspect-ratio: 3 / 4;
+      max-height: 54vh;
+    }
+    .gh-stage video {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
+    }
+    #gh-selfie-video {
+      transform: scaleX(-1);
+    }
+    #gh-selfie-preview {
+      width: 100%;
+      max-height: 54vh;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 2px solid #141915;
+      box-shadow: 2px 2px 0 #141915;
+      display: none;
     }
     .gh-qr-reticle {
       position: absolute;
@@ -100,7 +129,23 @@
       box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.38);
       pointer-events: none;
     }
-    #gh-qr-status {
+    .gh-face-oval {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 62%;
+      height: 70%;
+      transform: translate(-50%, -52%);
+      border: 3px solid #f7901e;
+      border-radius: 50%;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.36);
+      pointer-events: none;
+      transition: border-color 0.15s ease;
+    }
+    .gh-face-oval.ok { border-color: #16a310; }
+    .gh-face-oval.err { border-color: #dc2626; }
+
+    .gh-status {
       margin: 10px 0 0;
       padding: 8px 10px;
       border-radius: 7px;
@@ -108,34 +153,43 @@
       background: #f7f4ec;
       color: #141915;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       text-align: center;
+      line-height: 1.35;
     }
-    #gh-qr-status.err {
-      background: #fee2e2;
-      color: #b91c1c;
-    }
-    .gh-qr-actions {
+    .gh-status.ok { background: #e9f9e7; color: #0a5c06; }
+    .gh-status.warn { background: #fff3e2; color: #9a4700; }
+    .gh-status.err { background: #fee2e2; color: #b91c1c; }
+
+    .gh-actions {
       display: flex;
       gap: 8px;
       margin-top: 10px;
     }
-    .gh-qr-btn {
+    .gh-btn {
       flex: 1;
-      padding: 10px 12px;
+      padding: 10px 10px;
       border-radius: 8px;
       border: 2px solid #141915;
       box-shadow: 3px 3px 0 #141915;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 800;
       cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
     }
-    .gh-qr-btn:active {
+    .gh-btn:active:not(:disabled) {
       transform: translate(2px, 2px);
       box-shadow: 1px 1px 0 #141915;
     }
-    .gh-btn-retry { background: #0f7a09; color: #ffffff; display: none; }
-    .gh-btn-close { background: #dc2626; color: #ffffff; }
+    .gh-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: 1px 1px 0 #141915;
+    }
+    .gh-btn-green { background: #0f7a09; color: #ffffff; }
+    .gh-btn-orange { background: #f7901e; color: #141915; }
+    .gh-btn-neutral { background: #e9e4d7; color: #141915; }
+    .gh-btn-red { background: #dc2626; color: #ffffff; }
   </style>
 </head>
 <body>
@@ -146,68 +200,55 @@
     allowfullscreen>
   </iframe>
 
-  <div id="gh-qr-overlay">
-    <div class="gh-qr-card">
-      <div class="gh-qr-head">
-        <h3 class="gh-qr-title">Scan QR Izin Keluar</h3>
+  <!-- 1. OVERLAY LIVE AUTO-SCAN QR -->
+  <div id="gh-qr-overlay" class="gh-overlay">
+    <div class="gh-card">
+      <div class="gh-head">
+        <h3 class="gh-title">Scan QR Izin Keluar</h3>
+        <span class="gh-pill">LIVE QR</span>
       </div>
-      <div class="gh-qr-stage">
+      <div class="gh-stage">
         <video id="gh-qr-video" autoplay playsinline muted></video>
         <div class="gh-qr-reticle"></div>
       </div>
       <canvas id="gh-qr-canvas" style="display:none;"></canvas>
-      <p id="gh-qr-status">Membuka kamera belakang...</p>
-      <div class="gh-qr-actions">
-        <button id="gh-qr-retry" type="button" class="gh-qr-btn gh-btn-retry">Aktifkan Kamera</button>
-        <button id="gh-qr-close" type="button" class="gh-qr-btn gh-btn-close">Tutup</button>
+      <p id="gh-qr-status" class="gh-status">Membuka kamera belakang...</p>
+      <div class="gh-actions">
+        <button id="gh-qr-retry" type="button" class="gh-btn gh-btn-green" style="display:none;">Aktifkan Kamera</button>
+        <button id="gh-qr-close" type="button" class="gh-btn gh-btn-red">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. OVERLAY LIVE FRONT-CAMERA SELFIE + DETEKSI WAJAH (TANPA GALERI) -->
+  <div id="gh-selfie-overlay" class="gh-overlay">
+    <div class="gh-card">
+      <div class="gh-head">
+        <h3 id="gh-selfie-title" class="gh-title">Selfie Absensi</h3>
+        <span class="gh-pill">KAMERA DEPAN</span>
+      </div>
+      <div id="gh-selfie-stage" class="gh-stage gh-stage-portrait">
+        <video id="gh-selfie-video" autoplay playsinline muted></video>
+        <div id="gh-face-oval" class="gh-face-oval"></div>
+      </div>
+      <img id="gh-selfie-preview" alt="Preview Selfie">
+      <canvas id="gh-selfie-canvas" style="display:none;"></canvas>
+      <p id="gh-selfie-status" class="gh-status">Membuka kamera depan...</p>
+      <div class="gh-actions">
+        <button id="gh-selfie-retry" type="button" class="gh-btn gh-btn-green" style="display:none;">Aktifkan Kamera Depan</button>
+        <button id="gh-selfie-capture" type="button" class="gh-btn gh-btn-green" disabled>Ambil Foto</button>
+        <button id="gh-selfie-retake" type="button" class="gh-btn gh-btn-orange" style="display:none;">Foto Ulang</button>
+        <button id="gh-selfie-send" type="button" class="gh-btn gh-btn-green" style="display:none;">Kirim Absen</button>
+        <button id="gh-selfie-close" type="button" class="gh-btn gh-btn-neutral" style="flex:0 0 auto;">Batal</button>
       </div>
     </div>
   </div>
 
   <script>
     (function () {
-      const overlay = document.getElementById('gh-qr-overlay');
-      const video = document.getElementById('gh-qr-video');
-      const canvas = document.getElementById('gh-qr-canvas');
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      const statusEl = document.getElementById('gh-qr-status');
-      const retryBtn = document.getElementById('gh-qr-retry');
-      const closeBtn = document.getElementById('gh-qr-close');
-
-      let activeStream = null;
-      let scanTimer = null;
-      let isScanning = false;
+      const GAS_ORIGIN_REGEX = /^https:\/\/([a-z0-9-]+\.)?(googleusercontent\.com|script\.google\.com)$/i;
       let replySource = null;
       let replyOrigin = null;
-      let nativeDetector = null;
-
-      if (typeof window.BarcodeDetector === 'function') {
-        try {
-          nativeDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
-        } catch (e) {
-          nativeDetector = null;
-        }
-      }
-
-      function setStatus(msg, isErr) {
-        statusEl.textContent = msg;
-        statusEl.className = isErr ? 'err' : '';
-      }
-
-      function stopScanner() {
-        isScanning = false;
-        if (scanTimer) {
-          clearTimeout(scanTimer);
-          scanTimer = null;
-        }
-        if (activeStream) {
-          activeStream.getTracks().forEach(function (t) { t.stop(); });
-          activeStream = null;
-        }
-        video.srcObject = null;
-        overlay.style.display = 'none';
-        retryBtn.style.display = 'none';
-      }
 
       function sendToApp(payload) {
         if (replySource && replyOrigin) {
@@ -217,68 +258,101 @@
         }
       }
 
-      async function scanTick() {
-        if (!isScanning) return;
+      /* =========================================================
+         MODUL A: LIVE AUTO-SCAN QR (KAMERA BELAKANG)
+         ========================================================= */
+      const qrOverlay = document.getElementById('gh-qr-overlay');
+      const qrVideo = document.getElementById('gh-qr-video');
+      const qrCanvas = document.getElementById('gh-qr-canvas');
+      const qrCtx = qrCanvas.getContext('2d', { willReadFrequently: true });
+      const qrStatusEl = document.getElementById('gh-qr-status');
+      const qrRetryBtn = document.getElementById('gh-qr-retry');
+      const qrCloseBtn = document.getElementById('gh-qr-close');
 
-        if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+      let qrStream = null;
+      let qrTimer = null;
+      let isQrScanning = false;
+      let nativeQrDetector = null;
+
+      if (typeof window.BarcodeDetector === 'function') {
+        try {
+          nativeQrDetector = new window.BarcodeDetector({ formats: ['qr_code'] });
+        } catch (e) {
+          nativeQrDetector = null;
+        }
+      }
+
+      function setQrStatus(msg, cls) {
+        qrStatusEl.textContent = msg;
+        qrStatusEl.className = 'gh-status' + (cls ? ' ' + cls : '');
+      }
+
+      function stopQrScanner() {
+        isQrScanning = false;
+        if (qrTimer) {
+          clearTimeout(qrTimer);
+          qrTimer = null;
+        }
+        if (qrStream) {
+          qrStream.getTracks().forEach(function (t) { t.stop(); });
+          qrStream = null;
+        }
+        qrVideo.srcObject = null;
+        qrOverlay.style.display = 'none';
+        qrRetryBtn.style.display = 'none';
+      }
+
+      async function qrScanTick() {
+        if (!isQrScanning) return;
+        if (qrVideo.readyState >= 2 && qrVideo.videoWidth > 0 && qrVideo.videoHeight > 0) {
           let detected = null;
-
-          // 1. Pembaca native Android (cepat & tahan silau)
-          if (nativeDetector) {
+          if (nativeQrDetector) {
             try {
-              const codes = await nativeDetector.detect(video);
-              if (codes && codes.length > 0 && codes[0].rawValue) {
-                detected = codes[0].rawValue;
-              }
+              const codes = await nativeQrDetector.detect(qrVideo);
+              if (codes && codes.length > 0 && codes[0].rawValue) detected = codes[0].rawValue;
             } catch (e) {
-              nativeDetector = null;
+              nativeQrDetector = null;
             }
           }
-
-          // 2. Cadangan jsQR (iOS / browser tanpa BarcodeDetector)
           if (!detected && typeof jsQR === 'function') {
             const maxDim = 640;
-            let w = video.videoWidth;
-            let h = video.videoHeight;
+            let w = qrVideo.videoWidth;
+            let h = qrVideo.videoHeight;
             if (w > maxDim || h > maxDim) {
               const ratio = Math.min(maxDim / w, maxDim / h);
               w = Math.round(w * ratio);
               h = Math.round(h * ratio);
             }
-            canvas.width = w;
-            canvas.height = h;
-            ctx.drawImage(video, 0, 0, w, h);
-            const imgData = ctx.getImageData(0, 0, w, h);
+            qrCanvas.width = w;
+            qrCanvas.height = h;
+            qrCtx.drawImage(qrVideo, 0, 0, w, h);
+            const imgData = qrCtx.getImageData(0, 0, w, h);
             const code = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
             if (code && code.data) detected = code.data;
           }
-
-          if (!isScanning) return;
-
+          if (!isQrScanning) return;
           if (detected) {
             if (navigator.vibrate) navigator.vibrate(80);
-            stopScanner();
+            stopQrScanner();
             sendToApp({ type: 'SIAKAR_QR_RESULT', token: detected });
             return;
           }
         }
-
-        scanTimer = setTimeout(scanTick, 120);
+        qrTimer = setTimeout(qrScanTick, 120);
       }
 
-      async function startCamera() {
-        if (activeStream) {
-          activeStream.getTracks().forEach(function (t) { t.stop(); });
-          activeStream = null;
+      async function startQrCamera() {
+        if (qrStream) {
+          qrStream.getTracks().forEach(function (t) { t.stop(); });
+          qrStream = null;
         }
-        retryBtn.style.display = 'none';
-        setStatus('Membuka kamera belakang...', false);
+        qrRetryBtn.style.display = 'none';
+        setQrStatus('Membuka kamera belakang...', '');
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          setStatus('Browser tidak mendukung kamera live. Buka link menggunakan Chrome atau Safari.', true);
+          setQrStatus('Browser tidak mendukung kamera live. Buka via Chrome atau Safari.', 'err');
           return;
         }
-
         try {
           let mediaStream;
           try {
@@ -293,50 +367,394 @@
               throw e1;
             }
           }
+          if (!isQrScanning) {
+            mediaStream.getTracks().forEach(function (t) { t.stop(); });
+            return;
+          }
+          qrStream = mediaStream;
+          qrVideo.srcObject = qrStream;
+          qrVideo.muted = true;
+          await qrVideo.play();
+          setQrStatus('Arahkan kotak oranye ke QR (otomatis terbaca).', '');
+          qrScanTick();
+        } catch (err) {
+          const name = err && err.name ? err.name : 'Error';
+          setQrStatus(
+            name === 'NotAllowedError'
+              ? 'Izin kamera belum aktif. Izinkan kamera di browser lalu ketuk Aktifkan Kamera.'
+              : ('Kamera gagal dibuka (' + name + '). Ketuk Aktifkan Kamera untuk mencoba lagi.'),
+            'err'
+          );
+          qrRetryBtn.style.display = 'block';
+        }
+      }
 
-          if (!isScanning) {
+      qrRetryBtn.addEventListener('click', function () {
+        if (!isQrScanning) isQrScanning = true;
+        startQrCamera();
+      });
+      qrCloseBtn.addEventListener('click', function () {
+        stopQrScanner();
+        sendToApp({ type: 'SIAKAR_QR_CLOSED' });
+      });
+
+      /* =========================================================
+         MODUL B: LIVE SELFIE KAMERA DEPAN TERKUNCI + DETEKSI WAJAH
+         ========================================================= */
+      const selfieOverlay = document.getElementById('gh-selfie-overlay');
+      const selfieTitleEl = document.getElementById('gh-selfie-title');
+      const selfieStage = document.getElementById('gh-selfie-stage');
+      const selfieVideo = document.getElementById('gh-selfie-video');
+      const faceOval = document.getElementById('gh-face-oval');
+      const selfiePreview = document.getElementById('gh-selfie-preview');
+      const selfieCanvas = document.getElementById('gh-selfie-canvas');
+      const selfieStatusEl = document.getElementById('gh-selfie-status');
+      const selfieRetryBtn = document.getElementById('gh-selfie-retry');
+      const selfieCaptureBtn = document.getElementById('gh-selfie-capture');
+      const selfieRetakeBtn = document.getElementById('gh-selfie-retake');
+      const selfieSendBtn = document.getElementById('gh-selfie-send');
+      const selfieCloseBtn = document.getElementById('gh-selfie-close');
+
+      let selfieStream = null;
+      let faceLoopTimer = null;
+      let isSelfieOpen = false;
+      let capturedSelfieUrl = null;
+      let capturedFaceVerified = false;
+      let faceDetector = null;
+      let faceModelFailed = false;
+      let faceModelErrorMsg = '';
+      let faceModelPromise = null;
+      let lastFaceTs = 0;
+
+      function setSelfieStatus(msg, cls) {
+        selfieStatusEl.textContent = msg;
+        selfieStatusEl.className = 'gh-status' + (cls ? ' ' + cls : '');
+      }
+
+      function setOvalState(state) {
+        faceOval.className = 'gh-face-oval' + (state ? ' ' + state : '');
+      }
+
+      function stopSelfieStreamOnly() {
+        if (faceLoopTimer) {
+          clearTimeout(faceLoopTimer);
+          faceLoopTimer = null;
+        }
+        if (selfieStream) {
+          selfieStream.getTracks().forEach(function (t) { t.stop(); });
+          selfieStream = null;
+        }
+        selfieVideo.srcObject = null;
+      }
+
+      function closeSelfieOverlay() {
+        isSelfieOpen = false;
+        stopSelfieStreamOnly();
+        capturedSelfieUrl = null;
+        capturedFaceVerified = false;
+        selfieOverlay.style.display = 'none';
+      }
+
+      async function ensureFaceDetector() {
+        if (faceDetector) return faceDetector;
+        if (faceModelFailed) return null;
+        if (faceModelPromise) return faceModelPromise;
+
+        faceModelPromise = (async function () {
+          try {
+            const timeoutP = new Promise(function (_, reject) {
+              setTimeout(function () { reject(new Error('Timeout 20 dtk — koneksi lambat')); }, 20000);
+            });
+            const loadP = (async function () {
+              const mp = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+              const vision = await mp.FilesetResolver.forVisionTasks(
+                'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+              );
+              return await mp.FaceDetector.createFromOptions(vision, {
+                baseOptions: {
+                  modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite',
+                  delegate: 'CPU'
+                },
+                runningMode: 'VIDEO',
+                minDetectionConfidence: 0.6
+              });
+            })();
+            faceDetector = await Promise.race([loadP, timeoutP]);
+            faceModelErrorMsg = '';
+            return faceDetector;
+          } catch (e) {
+            console.warn('FaceDetector unavailable:', e);
+            faceModelFailed = true;
+            faceModelErrorMsg = (e && e.message) ? e.message : String(e || 'Error');
+            return null;
+          } finally {
+            faceModelPromise = null;
+          }
+        })();
+        return faceModelPromise;
+      }
+
+      async function acquireStrictFrontStream() {
+        // 1. Kunci ketat kamera depan (resolusi ideal)
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { exact: 'user' }, width: { ideal: 720 }, height: { ideal: 960 } },
+            audio: false
+          });
+          return s;
+        } catch (e1) {
+          if (e1 && e1.name === 'NotAllowedError') throw e1;
+        }
+
+        // 2. Kunci ketat kamera depan tanpa batas resolusi
+        try {
+          const s2 = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { exact: 'user' } },
+            audio: false
+          });
+          return s2;
+        } catch (e2) {
+          if (e2 && e2.name === 'NotAllowedError') throw e2;
+        }
+
+        // 3. Fallback khusus laptop/HP yang tidak melaporkan constraint exact:'user' (tetap menolak kamera belakang)
+        if (navigator.mediaDevices.enumerateDevices) {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          const cams = devices.filter(function (d) { return d.kind === 'videoinput'; });
+          const rearRe = /back|rear|environment|belakang/i;
+          const frontRe = /front|user|face|selfie|depan/i;
+          let picked = cams.find(function (d) { return frontRe.test(d.label || '') && !rearRe.test(d.label || ''); });
+          if (!picked && cams.length === 1 && !rearRe.test(cams[0].label || '')) {
+            picked = cams[0];
+          }
+          if (picked && picked.deviceId) {
+            return await navigator.mediaDevices.getUserMedia({
+              video: { deviceId: { exact: picked.deviceId } },
+              audio: false
+            });
+          }
+        }
+
+        const err = new Error('Kamera depan tidak ditemukan pada perangkat ini.');
+        err.name = 'FrontCameraNotFound';
+        throw err;
+      }
+
+      function faceDetectTick() {
+        if (faceLoopTimer) {
+          clearTimeout(faceLoopTimer);
+          faceLoopTimer = null;
+        }
+        if (!isSelfieOpen || !selfieStream) return;
+
+        if (!faceDetector) {
+          capturedFaceVerified = false;
+          selfieCaptureBtn.disabled = true;
+          if (faceModelFailed) {
+            setOvalState('err');
+            selfieRetryBtn.textContent = 'Muat Ulang Deteksi';
+            selfieRetryBtn.style.display = 'block';
+            setSelfieStatus('Deteksi wajah gagal dimuat (' + (faceModelErrorMsg || 'jaringan') + '). Tombol foto dikunci.', 'err');
+            return;
+          }
+          faceLoopTimer = setTimeout(faceDetectTick, 200);
+          return;
+        }
+
+        if (selfieVideo.readyState >= 2 && selfieVideo.videoWidth > 0 && selfieVideo.videoHeight > 0) {
+          try {
+            const nowMs = Math.max(lastFaceTs + 1, Math.round(performance.now()));
+            lastFaceTs = nowMs;
+            const res = faceDetector.detectForVideo(selfieVideo, nowMs);
+            const faces = (res && res.detections) ? res.detections : [];
+
+            if (faces.length === 0) {
+              capturedFaceVerified = false;
+              selfieCaptureBtn.disabled = true;
+              setOvalState('');
+              setSelfieStatus('Wajah tidak terdeteksi — posisikan wajah Anda di dalam oval.', 'warn');
+            } else if (faces.length > 1) {
+              capturedFaceVerified = false;
+              selfieCaptureBtn.disabled = true;
+              setOvalState('err');
+              setSelfieStatus('Terdeteksi ' + faces.length + ' wajah — pastikan hanya 1 orang di kamera.', 'err');
+            } else {
+              const bb = faces[0].boundingBox;
+              const ratioW = (bb && selfieVideo.videoWidth > 0) ? (bb.width / selfieVideo.videoWidth) : 0.3;
+              if (ratioW < 0.16) {
+                capturedFaceVerified = false;
+                selfieCaptureBtn.disabled = true;
+                setOvalState('');
+                setSelfieStatus('Wajah terlalu jauh — dekatkan kamera agar wajah jelas.', 'warn');
+              } else {
+                capturedFaceVerified = true;
+                selfieCaptureBtn.disabled = false;
+                setOvalState('ok');
+                setSelfieStatus('1 wajah terdeteksi — ketuk "Ambil Foto".', 'ok');
+              }
+            }
+          } catch (detErr) {
+            console.warn('Face detect tick error:', detErr);
+            faceModelFailed = true;
+            faceDetector = null;
+          }
+        }
+
+        faceLoopTimer = setTimeout(faceDetectTick, 160);
+      }
+
+      async function startSelfieCamera() {
+        stopSelfieStreamOnly();
+        capturedSelfieUrl = null;
+        capturedFaceVerified = false;
+
+        selfiePreview.style.display = 'none';
+        selfieStage.style.display = 'block';
+        selfieRetryBtn.style.display = 'none';
+        selfieRetakeBtn.style.display = 'none';
+        selfieSendBtn.style.display = 'none';
+        selfieCaptureBtn.style.display = 'block';
+        selfieCaptureBtn.disabled = true;
+        setOvalState('');
+        setSelfieStatus('Membuka kamera depan...', '');
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          selfieStage.style.display = 'none';
+          selfieCaptureBtn.style.display = 'none';
+          setSelfieStatus('Browser tidak mendukung kamera live. Buka link lewat Chrome atau Safari.', 'err');
+          return;
+        }
+
+        try {
+          const mediaStream = await acquireStrictFrontStream();
+          if (!isSelfieOpen) {
             mediaStream.getTracks().forEach(function (t) { t.stop(); });
             return;
           }
 
-          activeStream = mediaStream;
-          video.srcObject = activeStream;
-          video.muted = true;
-          await video.play();
-          setStatus('Arahkan kotak oranye ke QR (otomatis terbaca tanpa foto).', false);
-          scanTick();
+          // Verifikasi ekstra: tolak jika driver tetap membuka kamera belakang
+          const vTrack = mediaStream.getVideoTracks()[0];
+          const settings = (vTrack && vTrack.getSettings) ? vTrack.getSettings() : null;
+          if (settings && settings.facingMode && settings.facingMode !== 'user') {
+            mediaStream.getTracks().forEach(function (t) { t.stop(); });
+            selfieStage.style.display = 'none';
+            selfieCaptureBtn.style.display = 'none';
+            selfieRetryBtn.style.display = 'block';
+            setSelfieStatus('Kamera belakang diblokir. Absensi wajib menggunakan kamera depan.', 'err');
+            return;
+          }
+
+          selfieStream = mediaStream;
+          selfieVideo.srcObject = selfieStream;
+          selfieVideo.muted = true;
+          await selfieVideo.play();
+
+          selfieRetryBtn.textContent = 'Aktifkan Kamera Depan';
+          setSelfieStatus('Memuat deteksi wajah (tunggu sebentar)...', '');
+          ensureFaceDetector();
+          faceDetectTick();
         } catch (err) {
+          selfieStage.style.display = 'none';
+          selfieCaptureBtn.style.display = 'none';
+          selfieRetryBtn.style.display = 'block';
           const name = err && err.name ? err.name : 'Error';
           if (name === 'NotAllowedError') {
-            setStatus('Izin kamera belum aktif. Pastikan izin Kamera aktif di Pengaturan HP/Browser, lalu ketuk Aktifkan Kamera.', true);
+            setSelfieStatus('Izin kamera belum aktif. Izinkan kamera di browser lalu ketuk Aktifkan Kamera Depan.', 'err');
+          } else if (name === 'FrontCameraNotFound') {
+            setSelfieStatus('Kamera depan tidak terdeteksi. Absensi selfie wajib kamera depan (galeri & kamera belakang dinonaktifkan).', 'err');
           } else {
-            setStatus('Kamera gagal dibuka (' + name + '). Ketuk Aktifkan Kamera untuk mencoba lagi.', true);
+            setSelfieStatus('Kamera depan gagal dibuka (' + name + '). Ketuk Aktifkan Kamera Depan untuk mencoba lagi.', 'err');
           }
-          retryBtn.style.display = 'block';
         }
       }
 
-      retryBtn.addEventListener('click', function () {
-        if (!isScanning) isScanning = true;
-        startCamera();
+      selfieRetryBtn.addEventListener('click', function () {
+        faceModelFailed = false;
+        faceModelErrorMsg = '';
+        if (!isSelfieOpen) isSelfieOpen = true;
+        startSelfieCamera();
       });
 
-      closeBtn.addEventListener('click', function () {
-        stopScanner();
-        sendToApp({ type: 'SIAKAR_QR_CLOSED' });
+      selfieCaptureBtn.addEventListener('click', function () {
+        if (!capturedFaceVerified || !selfieStream || !selfieVideo.videoWidth || !selfieVideo.videoHeight) return;
+        const maxDim = 480;
+        let w = selfieVideo.videoWidth;
+        let h = selfieVideo.videoHeight;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        selfieCanvas.width = w;
+        selfieCanvas.height = h;
+        const ctx = selfieCanvas.getContext('2d');
+        ctx.save();
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(selfieVideo, 0, 0, w, h);
+        ctx.restore();
+
+        capturedSelfieUrl = selfieCanvas.toDataURL('image/jpeg', 0.62);
+        const approxKB = Math.round((capturedSelfieUrl.length * 0.75) / 1024);
+
+        stopSelfieStreamOnly();
+        selfieStage.style.display = 'none';
+        selfiePreview.src = capturedSelfieUrl;
+        selfiePreview.style.display = 'block';
+        selfieCaptureBtn.style.display = 'none';
+        selfieRetakeBtn.style.display = 'block';
+        selfieSendBtn.style.display = 'block';
+        setSelfieStatus(
+          (capturedFaceVerified ? 'Wajah terverifikasi' : 'Tanpa verifikasi wajah') +
+          ' (' + w + 'x' + h + 'px • ~' + approxKB + ' KB)',
+          capturedFaceVerified ? 'ok' : 'warn'
+        );
       });
 
+      selfieRetakeBtn.addEventListener('click', function () {
+        startSelfieCamera();
+      });
+
+      selfieSendBtn.addEventListener('click', function () {
+        if (!capturedSelfieUrl) return;
+        const payload = {
+          type: 'SIAKAR_SELFIE_RESULT',
+          dataUrl: capturedSelfieUrl,
+          faceVerified: capturedFaceVerified
+        };
+        closeSelfieOverlay();
+        sendToApp(payload);
+      });
+
+      selfieCloseBtn.addEventListener('click', function () {
+        closeSelfieOverlay();
+        sendToApp({ type: 'SIAKAR_SELFIE_CLOSED' });
+      });
+
+      /* =========================================================
+         BRIDGE LISTENER DARI IFRAME APPS SCRIPT
+         ========================================================= */
       window.addEventListener('message', function (event) {
-        if (!event.data || event.data.type !== 'SIAKAR_OPEN_QR_SCANNER') return;
-        if (!/^https:\/\/([a-z0-9-]+\.)?(googleusercontent\.com|script\.google\.com)$/i.test(event.origin)) return;
+        if (!event.data || !GAS_ORIGIN_REGEX.test(event.origin)) return;
 
-        replySource = event.source;
-        replyOrigin = event.origin;
-        sendToApp({ type: 'SIAKAR_QR_ACK' });
-
-        isScanning = true;
-        overlay.style.display = 'flex';
-        startCamera();
+        if (event.data.type === 'SIAKAR_OPEN_QR_SCANNER') {
+          closeSelfieOverlay();
+          replySource = event.source;
+          replyOrigin = event.origin;
+          sendToApp({ type: 'SIAKAR_QR_ACK' });
+          isQrScanning = true;
+          qrOverlay.style.display = 'flex';
+          startQrCamera();
+        } else if (event.data.type === 'SIAKAR_OPEN_SELFIE_CAMERA') {
+          stopQrScanner();
+          replySource = event.source;
+          replyOrigin = event.origin;
+          sendToApp({ type: 'SIAKAR_SELFIE_ACK' });
+          selfieTitleEl.textContent = event.data.attendanceType ? ('Selfie — ' + event.data.attendanceType) : 'Selfie Absensi';
+          isSelfieOpen = true;
+          selfieOverlay.style.display = 'flex';
+          startSelfieCamera();
+        }
       });
     })();
   </script>
