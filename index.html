@@ -246,7 +246,7 @@
 
   <script>
     (function () {
-      const GAS_ORIGIN_REGEX = /^https:\/\/([a-z0-9-]+\.)?(googleusercontent\.com|script\.google\.com)$/i;
+      const GAS_ORIGIN_REGEX = /^https:\/\/([a-z0-9-]+\.)*(googleusercontent\.com|script\.google\.com)$/i;
       let replySource = null;
       let replyOrigin = null;
 
@@ -327,7 +327,7 @@
             qrCanvas.height = h;
             qrCtx.drawImage(qrVideo, 0, 0, w, h);
             const imgData = qrCtx.getImageData(0, 0, w, h);
-            const code = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
+            const code = jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' });
             if (code && code.data) detected = code.data;
           }
           if (!isQrScanning) return;
@@ -517,7 +517,18 @@
           if (e2 && e2.name === 'NotAllowedError') throw e2;
         }
 
-        // 3. Fallback khusus laptop/HP yang tidak melaporkan constraint exact:'user' (tetap menolak kamera belakang)
+        // 3. Fallback ideal:'user' (validasi ketat kamera belakang tetap berjalan di startSelfieCamera)
+        try {
+          const s3 = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'user' } },
+            audio: false
+          });
+          return s3;
+        } catch (e3) {
+          if (e3 && e3.name === 'NotAllowedError') throw e3;
+        }
+
+        // 4. Fallback terakhir via enumerateDevices (tetap menolak kamera belakang)
         if (navigator.mediaDevices.enumerateDevices) {
           const devices = await navigator.mediaDevices.enumerateDevices();
           const cams = devices.filter(function (d) { return d.kind === 'videoinput'; });
@@ -549,14 +560,15 @@
 
         if (!faceDetector) {
           capturedFaceVerified = false;
-          selfieCaptureBtn.disabled = true;
           if (faceModelFailed) {
-            setOvalState('err');
-            selfieRetryBtn.textContent = 'Muat Ulang Deteksi';
+            setOvalState('');
+            selfieCaptureBtn.disabled = false;
+            selfieRetryBtn.textContent = 'Coba Deteksi Lagi';
             selfieRetryBtn.style.display = 'block';
-            setSelfieStatus('Deteksi wajah gagal dimuat (' + (faceModelErrorMsg || 'jaringan') + '). Tombol foto dikunci.', 'err');
+            setSelfieStatus('Deteksi wajah gagal dimuat (' + (faceModelErrorMsg || 'jaringan') + '). Anda tetap bisa Ambil Foto (ditandai untuk audit HRD).', 'warn');
             return;
           }
+          selfieCaptureBtn.disabled = true;
           faceLoopTimer = setTimeout(faceDetectTick, 200);
           return;
         }
@@ -595,7 +607,9 @@
             }
           } catch (detErr) {
             console.warn('Face detect tick error:', detErr);
+            try { if (faceDetector && faceDetector.close) faceDetector.close(); } catch (ignore) {}
             faceModelFailed = true;
+            faceModelErrorMsg = (detErr && detErr.message) ? detErr.message : 'WASM/kamera error';
             faceDetector = null;
           }
         }
@@ -632,10 +646,12 @@
             return;
           }
 
-          // Verifikasi ekstra: tolak jika driver tetap membuka kamera belakang
+          // Verifikasi ekstra: tolak jika driver tetap membuka kamera belakang (cek facingMode & label)
           const vTrack = mediaStream.getVideoTracks()[0];
           const settings = (vTrack && vTrack.getSettings) ? vTrack.getSettings() : null;
-          if (settings && settings.facingMode && settings.facingMode !== 'user') {
+          const isRearByMode = !!(settings && settings.facingMode && settings.facingMode !== 'user');
+          const isRearByLabel = !!(vTrack && /back|rear|environment|belakang/i.test(vTrack.label || ''));
+          if (isRearByMode || isRearByLabel) {
             mediaStream.getTracks().forEach(function (t) { t.stop(); });
             selfieStage.style.display = 'none';
             selfieCaptureBtn.style.display = 'none';
@@ -676,7 +692,7 @@
       });
 
       selfieCaptureBtn.addEventListener('click', function () {
-        if (!capturedFaceVerified || !selfieStream || !selfieVideo.videoWidth || !selfieVideo.videoHeight) return;
+        if ((!capturedFaceVerified && !faceModelFailed) || !selfieStream || !selfieVideo.videoWidth || !selfieVideo.videoHeight) return;
         const maxDim = 480;
         let w = selfieVideo.videoWidth;
         let h = selfieVideo.videoHeight;
@@ -755,6 +771,11 @@
           selfieOverlay.style.display = 'flex';
           startSelfieCamera();
         }
+      });
+
+      window.addEventListener('pagehide', function () {
+        stopQrScanner();
+        closeSelfieOverlay();
       });
     })();
   </script>
