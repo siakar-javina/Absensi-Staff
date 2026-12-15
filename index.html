@@ -11,7 +11,7 @@
   <link rel="shortcut icon" href="./favicon.ico?v=1.0">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <link rel="manifest" href="./site.webmanifest">
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -752,6 +752,31 @@
          ========================================================= */
       window.addEventListener('message', function (event) {
         if (!event.data || !GAS_ORIGIN_REGEX.test(event.origin)) return;
+
+        if (event.data.type === 'SIAKAR_SAVE_SESSION') {
+          try {
+            if (event.data.sessionToken) localStorage.setItem('siakar_gh_token', String(event.data.sessionToken));
+            if (event.data.user) localStorage.setItem('siakar_gh_user', JSON.stringify(event.data.user));
+          } catch (e) {}
+          return;
+        } else if (event.data.type === 'SIAKAR_CLEAR_SESSION') {
+          try {
+            localStorage.removeItem('siakar_gh_token');
+            localStorage.removeItem('siakar_gh_user');
+          } catch (e) {}
+          return;
+        } else if (event.data.type === 'SIAKAR_GET_SESSION') {
+          replySource = event.source;
+          replyOrigin = event.origin;
+          let tok = null, usr = null;
+          try {
+            tok = localStorage.getItem('siakar_gh_token');
+            const rawU = localStorage.getItem('siakar_gh_user');
+            usr = rawU ? JSON.parse(rawU) : null;
+          } catch (e) {}
+          sendToApp({ type: 'SIAKAR_SESSION_DATA', sessionToken: tok, user: usr });
+          return;
+        }
 
         if (event.data.type === 'SIAKAR_OPEN_QR_SCANNER') {
           closeSelfieOverlay();
