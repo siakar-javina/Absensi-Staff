@@ -4,7 +4,10 @@
   <meta charset="UTF-8">
   <title>Si Akar - Sistem Absensi Karyawan</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0f7a09">
+  <meta name="theme-color" content="#684f3c">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 
   <link rel="icon" type="image/png" href="./favicon-96x96.png" sizes="96x96">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
@@ -14,6 +17,7 @@
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
   <style>
     * { box-sizing: border-box; }
+    button { font-family: inherit; }
     html, body {
       margin: 0;
       padding: 0;
@@ -21,8 +25,9 @@
       height: 100%;
       height: 100dvh;
       overflow: hidden;
-      background: #e9e4d7;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #e6d8c3;
+      font-family: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
     }
     iframe {
       position: fixed;
@@ -34,10 +39,10 @@
       height: 100%;
       border: 0;
       display: block;
-      background: #e9e4d7;
+      background: #e6d8c3;
     }
 
-    /* Overlay Bersama (QR & Live Selfie) — Top-Level First-Party */
+    /* Overlay Bersama (QR & Live Selfie) — Tema Parchment & Espresso 3D */
     .gh-overlay {
       position: fixed;
       top: 0;
@@ -45,7 +50,7 @@
       bottom: 0;
       left: 0;
       z-index: 9999;
-      background: rgba(20, 25, 21, 0.78);
+      background: rgba(38, 24, 14, 0.78);
       display: none;
       align-items: center;
       justify-content: center;
@@ -56,43 +61,49 @@
       max-width: 400px;
       max-height: 94dvh;
       overflow-y: auto;
-      background: #ffffff;
-      border: 2px solid #141915;
-      border-radius: 12px;
-      box-shadow: 5px 5px 0 #141915;
-      padding: 14px;
+      background: #e6d8c3;
+      border: 2px solid #543e2e;
+      border-radius: 18px;
+      box-shadow: 0 14px 34px rgba(32, 18, 8, 0.42);
+      padding: 0 14px 14px;
     }
     .gh-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding-bottom: 9px;
-      margin-bottom: 10px;
-      border-bottom: 2px solid #141915;
+      gap: 8px;
+      margin: 0 -14px 12px;
+      padding: 12px 14px;
+      background: #684f3c;
+      border-bottom: 2px solid #4e3929;
     }
     .gh-title {
       font-size: 14.5px;
       font-weight: 800;
-      color: #141915;
+      color: #ffffff;
       margin: 0;
+      text-shadow: 0 1.5px 0 #3f2b1c, 0 -0.8px 0 #3f2b1c, 0.8px 0 0 #3f2b1c, -0.8px 0 0 #3f2b1c;
     }
     .gh-pill {
       font-size: 10px;
       font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 5px;
-      border: 1.5px solid #141915;
-      background: #e9f9e7;
-      color: #0a5c06;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1.5px solid #4e3929;
+      background: linear-gradient(180deg, #f3dec0 0%, #d8b589 100%);
+      color: #4f3828;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      flex-shrink: 0;
     }
     .gh-stage {
       position: relative;
       width: 100%;
       aspect-ratio: 1 / 1;
       max-height: 52vh;
-      background: #000000;
-      border-radius: 10px;
-      border: 2px solid #141915;
+      background: #1a120c;
+      border-radius: 14px;
+      border: 2px solid #8a6b52;
+      box-shadow: 0 3px 0 #c4ae90;
       overflow: hidden;
     }
     .gh-stage-portrait {
@@ -112,9 +123,9 @@
       width: 100%;
       max-height: 54vh;
       object-fit: cover;
-      border-radius: 10px;
-      border: 2px solid #141915;
-      box-shadow: 2px 2px 0 #141915;
+      border-radius: 14px;
+      border: 2px solid #8a6b52;
+      box-shadow: 0 3px 0 #c4ae90;
       display: none;
     }
     .gh-qr-reticle {
@@ -124,9 +135,9 @@
       width: 66%;
       height: 66%;
       transform: translate(-50%, -50%);
-      border: 3px solid #f7901e;
-      border-radius: 12px;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.38);
+      border: 3px solid #e3a857;
+      border-radius: 14px;
+      box-shadow: 0 0 0 9999px rgba(26, 16, 10, 0.42);
       pointer-events: none;
     }
     .gh-face-oval {
@@ -136,60 +147,85 @@
       width: 62%;
       height: 70%;
       transform: translate(-50%, -52%);
-      border: 3px solid #f7901e;
+      border: 3px solid #e3a857;
       border-radius: 50%;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.36);
+      box-shadow: 0 0 0 9999px rgba(26, 16, 10, 0.4);
       pointer-events: none;
       transition: border-color 0.15s ease;
     }
-    .gh-face-oval.ok { border-color: #16a310; }
-    .gh-face-oval.err { border-color: #dc2626; }
+    .gh-face-oval.ok { border-color: #27b36d; }
+    .gh-face-oval.err { border-color: #e03c48; }
 
     .gh-status {
       margin: 10px 0 0;
-      padding: 8px 10px;
-      border-radius: 7px;
-      border: 1.5px solid #141915;
-      background: #f7f4ec;
-      color: #141915;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #ccb89d;
+      background: #fbf8f1;
+      color: #4f3828;
+      box-shadow: 0 2px 0 #c4ae90;
       font-size: 12px;
       font-weight: 700;
       text-align: center;
-      line-height: 1.35;
+      line-height: 1.38;
     }
-    .gh-status.ok { background: #e9f9e7; color: #0a5c06; }
-    .gh-status.warn { background: #fff3e2; color: #9a4700; }
-    .gh-status.err { background: #fee2e2; color: #b91c1c; }
+    .gh-status.ok { background: #e3f6ec; border-color: #8cd4b0; color: #0f7a47; }
+    .gh-status.warn { background: #faf1e0; border-color: #d6b081; color: #6d4726; }
+    .gh-status.err { background: #fde8ea; border-color: #e5a9ae; color: #a82832; }
 
     .gh-actions {
       display: flex;
       gap: 8px;
-      margin-top: 10px;
+      margin-top: 12px;
     }
     .gh-btn {
       flex: 1;
-      padding: 10px 10px;
-      border-radius: 8px;
-      border: 2px solid #141915;
-      box-shadow: 3px 3px 0 #141915;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1.5px solid #6b4523;
+      box-shadow: inset 0 2px 0 rgba(255, 244, 224, 0.36), 0 3px 0 #633e1c;
       font-size: 12.5px;
       font-weight: 800;
       cursor: pointer;
-      transition: transform 0.1s ease, box-shadow 0.1s ease;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, opacity 0.12s ease;
     }
     .gh-btn:active:not(:disabled) {
-      transform: translate(2px, 2px);
-      box-shadow: 1px 1px 0 #141915;
+      transform: translateY(2px);
+      box-shadow: inset 0 1px 0 rgba(255, 244, 224, 0.25), 0 1px 0 #633e1c;
     }
     .gh-btn:disabled {
-      opacity: 0.45;
+      opacity: 0.48;
       cursor: not-allowed;
-      box-shadow: 1px 1px 0 #141915;
+      box-shadow: 0 1px 0 #633e1c;
     }
-    .gh-btn-green { background: #0f7a09; color: #ffffff; }
-    .gh-btn-orange { background: #f7901e; color: #141915; }
-    .gh-btn-neutral { background: #e9e4d7; color: #141915; }
-    .gh-btn-red { background: #dc2626; color: #ffffff; }
+    .gh-btn-green {
+      background: linear-gradient(180deg, #27b36d 0%, #178e53 58%, #106f40 100%);
+      border-color: #0e5c35;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 3px 0 #0c522f;
+      color: #ffffff;
+      text-shadow: 0 1.4px 0 #0b4a2b, 0 -0.8px 0 #0b4a2b, 0.8px 0 0 #0b4a2b, -0.8px 0 0 #0b4a2b;
+    }
+    .gh-btn-orange {
+      background: linear-gradient(180deg, #b87e45 0%, #965e2d 58%, #7a491f 100%);
+      border-color: #6b4523;
+      box-shadow: inset 0 2px 0 rgba(255, 244, 224, 0.36), 0 3px 0 #633e1c;
+      color: #ffffff;
+      text-shadow: 0 1.4px 0 #472a12, 0 -0.8px 0 #472a12, 0.8px 0 0 #472a12, -0.8px 0 0 #472a12;
+    }
+    .gh-btn-neutral {
+      background: linear-gradient(180deg, #fbf8f1 0%, #eadbc6 100%);
+      border-color: #8a6b52;
+      box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.8), 0 3px 0 #96775b;
+      color: #4f3828;
+    }
+    .gh-btn-red {
+      background: linear-gradient(180deg, #ee6b73 0%, #d8434e 58%, #b92d38 100%);
+      border-color: #8f222b;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #8f222b;
+      color: #ffffff;
+      text-shadow: 0 1.4px 0 #6e171e, 0 -0.8px 0 #6e171e, 0.8px 0 0 #6e171e, -0.8px 0 0 #6e171e;
+    }
   </style>
 </head>
 <body>
