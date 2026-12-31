@@ -249,6 +249,9 @@
     #gh-selfie-video {
       transform: scaleX(-1);
     }
+    #gh-selfie-video.no-mirror {
+      transform: none;
+    }
     #gh-selfie-preview {
       width: 100%;
       max-height: 54vh;
@@ -417,17 +420,18 @@
     <div class="gh-card">
       <div class="gh-head">
         <h3 id="gh-selfie-title" class="gh-title">Selfie Absensi</h3>
-        <span class="gh-pill">KAMERA DEPAN</span>
+        <span id="gh-selfie-pill" class="gh-pill">KAMERA DEPAN</span>
       </div>
       <div id="gh-selfie-stage" class="gh-stage gh-stage-portrait">
         <video id="gh-selfie-video" autoplay playsinline muted></video>
         <div id="gh-face-oval" class="gh-face-oval"></div>
       </div>
-      <img id="gh-selfie-preview" alt="Preview Selfie">
+      <img id="gh-selfie-preview" alt="Preview Foto">
       <canvas id="gh-selfie-canvas" style="display:none;"></canvas>
-      <p id="gh-selfie-status" class="gh-status">Membuka kamera depan...</p>
+      <p id="gh-selfie-status" class="gh-status">Membuka kamera...</p>
       <div class="gh-actions">
         <button id="gh-selfie-retry" type="button" class="gh-btn gh-btn-green" style="display:none;">Aktifkan Kamera Depan</button>
+        <button id="gh-selfie-switch" type="button" class="gh-btn gh-btn-neutral" style="display:none;flex:0 0 auto;">Balik</button>
         <button id="gh-selfie-capture" type="button" class="gh-btn gh-btn-green" disabled>Ambil Foto</button>
         <button id="gh-selfie-retake" type="button" class="gh-btn gh-btn-orange" style="display:none;">Foto Ulang</button>
         <button id="gh-selfie-send" type="button" class="gh-btn gh-btn-green" style="display:none;">Kirim Absen</button>
@@ -595,6 +599,7 @@
          ========================================================= */
       const selfieOverlay = document.getElementById('gh-selfie-overlay');
       const selfieTitleEl = document.getElementById('gh-selfie-title');
+      const selfiePillEl = document.getElementById('gh-selfie-pill');
       const selfieStage = document.getElementById('gh-selfie-stage');
       const selfieVideo = document.getElementById('gh-selfie-video');
       const faceOval = document.getElementById('gh-face-oval');
@@ -602,6 +607,7 @@
       const selfieCanvas = document.getElementById('gh-selfie-canvas');
       const selfieStatusEl = document.getElementById('gh-selfie-status');
       const selfieRetryBtn = document.getElementById('gh-selfie-retry');
+      const selfieSwitchBtn = document.getElementById('gh-selfie-switch');
       const selfieCaptureBtn = document.getElementById('gh-selfie-capture');
       const selfieRetakeBtn = document.getElementById('gh-selfie-retake');
       const selfieSendBtn = document.getElementById('gh-selfie-send');
@@ -610,6 +616,8 @@
       let selfieStream = null;
       let faceLoopTimer = null;
       let isSelfieOpen = false;
+      let selfieMode = 'front';
+      let locFacing = 'environment';
       let capturedSelfieUrl = null;
       let capturedFaceVerified = false;
       let faceDetector = null;
@@ -809,47 +817,74 @@
         faceLoopTimer = setTimeout(faceDetectTick, 160);
       }
 
+      async function acquireLocationStream(facing) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facing }, width: { ideal: 960 }, height: { ideal: 1280 } },
+            audio: false
+          });
+        } catch (e1) {
+          if (e1 && (e1.name === 'OverconstrainedError' || e1.name === 'NotFoundError')) {
+            return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          }
+          throw e1;
+        }
+      }
+
       async function startSelfieCamera() {
         stopSelfieStreamOnly();
         capturedSelfieUrl = null;
         capturedFaceVerified = false;
+
+        const isLocMode = (selfieMode === 'location');
+        const isRear = isLocMode && (locFacing === 'environment');
 
         selfiePreview.style.display = 'none';
         selfieStage.style.display = 'block';
         selfieRetryBtn.style.display = 'none';
         selfieRetakeBtn.style.display = 'none';
         selfieSendBtn.style.display = 'none';
+        selfieSwitchBtn.style.display = isLocMode ? 'block' : 'none';
         selfieCaptureBtn.style.display = 'block';
         selfieCaptureBtn.disabled = true;
+        faceOval.style.display = isLocMode ? 'none' : 'block';
+        selfieVideo.classList.toggle('no-mirror', isRear);
+        if (selfiePillEl) selfiePillEl.textContent = isRear ? 'KAMERA BELAKANG' : 'KAMERA DEPAN';
         setOvalState('');
-        setSelfieStatus('Membuka kamera depan...', '');
+        setSelfieStatus(isRear ? 'Membuka kamera belakang...' : 'Membuka kamera depan...', '');
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           selfieStage.style.display = 'none';
           selfieCaptureBtn.style.display = 'none';
+          selfieSwitchBtn.style.display = 'none';
           setSelfieStatus('Browser tidak mendukung kamera live. Buka link lewat Chrome atau Safari.', 'err');
           return;
         }
 
         try {
-          const mediaStream = await acquireStrictFrontStream();
+          const mediaStream = isLocMode
+            ? await acquireLocationStream(locFacing)
+            : await acquireStrictFrontStream();
+
           if (!isSelfieOpen) {
             mediaStream.getTracks().forEach(function (t) { t.stop(); });
             return;
           }
 
-          // Verifikasi ekstra: tolak jika driver tetap membuka kamera belakang (cek facingMode & label)
-          const vTrack = mediaStream.getVideoTracks()[0];
-          const settings = (vTrack && vTrack.getSettings) ? vTrack.getSettings() : null;
-          const isRearByMode = !!(settings && settings.facingMode && settings.facingMode !== 'user');
-          const isRearByLabel = !!(vTrack && /back|rear|environment|belakang/i.test(vTrack.label || ''));
-          if (isRearByMode || isRearByLabel) {
-            mediaStream.getTracks().forEach(function (t) { t.stop(); });
-            selfieStage.style.display = 'none';
-            selfieCaptureBtn.style.display = 'none';
-            selfieRetryBtn.style.display = 'block';
-            setSelfieStatus('Kamera belakang diblokir. Absensi wajib menggunakan kamera depan.', 'err');
-            return;
+          if (!isLocMode) {
+            // Verifikasi ekstra: tolak jika driver tetap membuka kamera belakang pada absensi selfie
+            const vTrack = mediaStream.getVideoTracks()[0];
+            const settings = (vTrack && vTrack.getSettings) ? vTrack.getSettings() : null;
+            const isRearByMode = !!(settings && settings.facingMode && settings.facingMode !== 'user');
+            const isRearByLabel = !!(vTrack && /back|rear|environment|belakang/i.test(vTrack.label || ''));
+            if (isRearByMode || isRearByLabel) {
+              mediaStream.getTracks().forEach(function (t) { t.stop(); });
+              selfieStage.style.display = 'none';
+              selfieCaptureBtn.style.display = 'none';
+              selfieRetryBtn.style.display = 'block';
+              setSelfieStatus('Kamera belakang diblokir. Absensi wajib menggunakan kamera depan.', 'err');
+              return;
+            }
           }
 
           selfieStream = mediaStream;
@@ -857,24 +892,39 @@
           selfieVideo.muted = true;
           await selfieVideo.play();
 
-          selfieRetryBtn.textContent = 'Aktifkan Kamera Depan';
-          setSelfieStatus('Memuat deteksi wajah (tunggu sebentar)...', '');
-          ensureFaceDetector();
-          faceDetectTick();
+          if (isLocMode) {
+            capturedFaceVerified = true;
+            selfieCaptureBtn.disabled = false;
+            selfieRetryBtn.textContent = 'Aktifkan Kamera';
+            setSelfieStatus('Arahkan kamera ke lokasi/bukti tujuan lalu ketuk "Ambil Foto".', 'ok');
+          } else {
+            selfieRetryBtn.textContent = 'Aktifkan Kamera Depan';
+            setSelfieStatus('Memuat deteksi wajah (tunggu sebentar)...', '');
+            ensureFaceDetector();
+            faceDetectTick();
+          }
         } catch (err) {
           selfieStage.style.display = 'none';
           selfieCaptureBtn.style.display = 'none';
+          selfieSwitchBtn.style.display = 'none';
           selfieRetryBtn.style.display = 'block';
+          selfieRetryBtn.textContent = isLocMode ? 'Aktifkan Kamera' : 'Aktifkan Kamera Depan';
           const name = err && err.name ? err.name : 'Error';
           if (name === 'NotAllowedError') {
-            setSelfieStatus('Izin kamera belum aktif. Izinkan kamera di browser lalu ketuk Aktifkan Kamera Depan.', 'err');
+            setSelfieStatus('Izin kamera belum aktif. Izinkan kamera di browser lalu ketuk ' + selfieRetryBtn.textContent + '.', 'err');
           } else if (name === 'FrontCameraNotFound') {
             setSelfieStatus('Kamera depan tidak terdeteksi. Absensi selfie wajib kamera depan (galeri & kamera belakang dinonaktifkan).', 'err');
           } else {
-            setSelfieStatus('Kamera depan gagal dibuka (' + name + '). Ketuk Aktifkan Kamera Depan untuk mencoba lagi.', 'err');
+            setSelfieStatus('Kamera gagal dibuka (' + name + '). Ketuk ' + selfieRetryBtn.textContent + ' untuk mencoba lagi.', 'err');
           }
         }
       }
+
+      selfieSwitchBtn.addEventListener('click', function () {
+        if (selfieMode !== 'location') return;
+        locFacing = (locFacing === 'environment') ? 'user' : 'environment';
+        startSelfieCamera();
+      });
 
       selfieRetryBtn.addEventListener('click', function () {
         faceModelFailed = false;
@@ -884,8 +934,9 @@
       });
 
       selfieCaptureBtn.addEventListener('click', function () {
-        if ((!capturedFaceVerified && !faceModelFailed) || !selfieStream || !selfieVideo.videoWidth || !selfieVideo.videoHeight) return;
-        const maxDim = 480;
+        const isLocMode = (selfieMode === 'location');
+        if ((!isLocMode && !capturedFaceVerified && !faceModelFailed) || !selfieStream || !selfieVideo.videoWidth || !selfieVideo.videoHeight) return;
+        const maxDim = isLocMode ? 720 : 480;
         let w = selfieVideo.videoWidth;
         let h = selfieVideo.videoHeight;
         if (w > maxDim || h > maxDim) {
@@ -896,13 +947,16 @@
         selfieCanvas.width = w;
         selfieCanvas.height = h;
         const ctx = selfieCanvas.getContext('2d');
+        const shouldMirror = (!isLocMode) || (locFacing === 'user');
         ctx.save();
-        ctx.translate(w, 0);
-        ctx.scale(-1, 1);
+        if (shouldMirror) {
+          ctx.translate(w, 0);
+          ctx.scale(-1, 1);
+        }
         ctx.drawImage(selfieVideo, 0, 0, w, h);
         ctx.restore();
 
-        capturedSelfieUrl = selfieCanvas.toDataURL('image/jpeg', 0.62);
+        capturedSelfieUrl = selfieCanvas.toDataURL('image/jpeg', isLocMode ? 0.68 : 0.62);
         const approxKB = Math.round((capturedSelfieUrl.length * 0.75) / 1024);
 
         stopSelfieStreamOnly();
@@ -910,13 +964,18 @@
         selfiePreview.src = capturedSelfieUrl;
         selfiePreview.style.display = 'block';
         selfieCaptureBtn.style.display = 'none';
+        selfieSwitchBtn.style.display = 'none';
         selfieRetakeBtn.style.display = 'block';
         selfieSendBtn.style.display = 'block';
-        setSelfieStatus(
-          (capturedFaceVerified ? 'Wajah terverifikasi' : 'Tanpa verifikasi wajah') +
-          ' (' + w + 'x' + h + 'px • ~' + approxKB + ' KB)',
-          capturedFaceVerified ? 'ok' : 'warn'
-        );
+        if (isLocMode) {
+          setSelfieStatus('Foto lokasi siap dikirim (' + w + 'x' + h + 'px • ~' + approxKB + ' KB)', 'ok');
+        } else {
+          setSelfieStatus(
+            (capturedFaceVerified ? 'Wajah terverifikasi' : 'Tanpa verifikasi wajah') +
+            ' (' + w + 'x' + h + 'px • ~' + approxKB + ' KB)',
+            capturedFaceVerified ? 'ok' : 'warn'
+          );
+        }
       });
 
       selfieRetakeBtn.addEventListener('click', function () {
@@ -992,7 +1051,13 @@
           sendToApp({ type: 'SIAKAR_SELFIE_ACK' });
           faceModelFailed = false;
           faceModelErrorMsg = '';
-          selfieTitleEl.textContent = event.data.attendanceType ? ('Selfie — ' + event.data.attendanceType) : 'Selfie Absensi';
+          const isLocMode = (event.data.cameraMode === 'location') || (event.data.attendanceType === 'Lokasi Tujuan (Pekerjaan)');
+          selfieMode = isLocMode ? 'location' : 'front';
+          locFacing = 'environment';
+          selfieTitleEl.textContent = isLocMode
+            ? 'Foto Lokasi Tujuan'
+            : (event.data.attendanceType ? ('Selfie — ' + event.data.attendanceType) : 'Selfie Absensi');
+          selfieSendBtn.textContent = isLocMode ? 'Kirim Foto' : 'Kirim Absen';
           isSelfieOpen = true;
           selfieOverlay.style.display = 'flex';
           startSelfieCamera();
